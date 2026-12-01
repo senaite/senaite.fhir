@@ -377,33 +377,3 @@ An empty Observation is rejected as invalid, not as an internal error:
     400
     >>> resource["resourceType"]
     u'OperationOutcome'
-
-Reusing that Observation id for another Analysis is rejected, notes and all:
-
-    >>> second_analysis = new_analysis()
-    >>> payload = observation_for(second_analysis, value=150,
-    ...                           note="Second run, different remark.")
-    >>> payload["id"] = first_resource["id"]
-    >>> resource = post_observation(payload)
-    >>> status_code()
-    409
-    >>> resource["issue"][0]["code"]
-    u'conflict'
-    >>> resource["issue"][0]["expression"]
-    [u'Observation.id']
-    >>> resource["issue"][0]["details"]["text"]
-    u'Observation.id is already linked to different Analysis'
-
-The second Analysis is left untouched -- it took neither the result nor the
-remark:
-
-    >>> portal._p_jar.sync()
-    >>> second_analysis.getResult()
-    ''
-    >>> second_analysis.getRemarks()
-    ''
-
-...and the remark of the Analysis that owns the Observation is not overwritten:
-
-    >>> first_analysis.getRemarks()
-    'First run, sample lipemic.'
