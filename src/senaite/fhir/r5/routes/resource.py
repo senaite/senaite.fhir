@@ -102,13 +102,6 @@ def post(context, request, resource_type=None):
     # get the FHIR resources from the request
     resources = get_fhir_resources()
 
-    # the body is either a Bundle or a single resource POSTed on its own. The
-    # latter gets its logical id from SENAITE: ignore the one it carries
-    direct = not any(map(fapi.is_fhir_bundle, resources))
-    if direct:
-        for resource in resources:
-            resource.pop("id", None)
-
     # reject the entries that carry a logical id, and the conditional creates
     # of resource types that do not support them, before anything is processed
     for resource in resources:
@@ -217,9 +210,9 @@ def post(context, request, resource_type=None):
                 obs["text"] = resource.text
             return obs
 
-        # a resource POSTed on its own is returned as SENAITE renders it,
-        # with the id SENAITE assigned to it
-        if direct:
+        # a resource POSTed on its own, outside a bundle, is returned as
+        # SENAITE renders it, with the id SENAITE assigned to it
+        if not resource.get("_bundle"):
             request.response.setStatus(int(status.split(" ")[0]))
             return fapi.to_fhir_resource(
                 obj, resource_type=resource.resourceType)
@@ -950,7 +943,9 @@ def get_device_bundle(_context, request):
 
 
 def get_fhir_resources():
-    """Returns the resources from the request
+    """Returns the resources from the request: the entries of a POSTed
+    Bundle followed by the Bundle itself, or the resource POSTed on its own,
+    without the logical id it carries, as SENAITE assigns it
     """
     resources = []
 
@@ -969,6 +964,10 @@ def get_fhir_resources():
                     continue
                 # add to the resources list
                 resources.append(entry_res)
+        elif resource:
+            # a resource POSTed on its own, outside a bundle, gets its
+            # logical id from SENAITE: ignore the one it carries, if any
+            resource.pop("id", None)
 
         # append the resource
         resources.append(resource)
