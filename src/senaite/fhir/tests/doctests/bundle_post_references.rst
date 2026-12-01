@@ -13,9 +13,11 @@ bundle with 422 Unprocessable Entity:
 - a `urn:uuid:<id>` reference that does not match the `fullUrl` of an entry
   of the expected type in the same bundle
 - a `{Resource}/{id}` reference to a resource that does not exist in SENAITE
-- a `{Resource}/{id}` reference to a resource that an entry of the same bundle
-  resolves to as well, as it is ambiguous
+- a `{Resource}/{id}` reference when the same bundle has an entry of that
+  resource type too, as it is ambiguous
 - a `{Resource}/{id}` reference to a Specimen, which is always created new
+- a `{Resource}/{id}` reference to a Practitioner that is not a Contact of
+  the Client of the sample
 
 Running this test from the buildout directory:
 
@@ -417,3 +419,32 @@ would receive its results otherwise:
     >>> show(get_rejection(bundle))
     business-rule [u'MSG_LOCAL_FAIL'] Bundle.entry[3].resource.requester.reference
     Practitioner/... is not a contact of the Client of this ServiceRequest
+
+
+References by an id linked before
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An object linked to a FHIR id before the placeholders of the bundle entries
+stopped being linked keeps it, e.g. the id a client got back for its Patient
+in an earlier response. A `{Resource}/{id}` reference resolves by that id too:
+
+    >>> patient = api.get_object_by_uid(
+    ...     fapi.get_uuid(patient_url.split("/")[-1]).hex)
+    >>> legacy_id = "0c0c0c0c-4444-4555-8666-777788889999"
+    >>> fapi.set_fhir_uids(patient, Patient=fapi.get_uuid(legacy_id).hex)
+    >>> transaction.commit()
+
+    >>> bundle = json.loads(raw)
+    >>> remove_entries(bundle, "Patient")
+    >>> get_service_request(bundle)["subject"]["reference"] = (
+    ...     "Patient/" + legacy_id)
+    >>> status, response = post_bundle(bundle)
+    >>> status
+    '200 OK'
+
+    >>> new_sample = api.get_object_by_uid(
+    ...     fapi.get_uuid(get_response_url(
+    ...         response, "ServiceRequest").split("/")[-1]).hex)
+    >>> mrn = new_sample.getField("MedicalRecordNumber").get(new_sample)
+    >>> mrn.get("value") == patient.getMRN()
+    True
