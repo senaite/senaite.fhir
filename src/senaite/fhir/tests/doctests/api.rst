@@ -1178,6 +1178,49 @@ The resources of its entries are not::
     False
 
 
+resolve_reference
+~~~~~~~~~~~~~~~~~
+
+`fapi.resolve_reference` resolves a Reference held by a bundle entry. A
+`urn:uuid:<id>` reference resolves to the entry of the same bundle whose
+`fullUrl` is the reference (see `bundle_post_references` for every case)::
+
+    >>> from senaite.fhir.datatype.reference import Reference
+    >>> bundle = bundle_with()
+    >>> entry = bundle.entry[0]
+    >>> full_url = "urn:uuid:9c9e7a3e-3b9e-4a5c-9f3d-2f6b1a0c4d11"
+    >>> resolved = fapi.resolve_reference(
+    ...     entry, Reference({"reference": full_url}), "Patient", "x")
+    >>> resolved.resourceType == "Patient"
+    True
+
+A `urn:uuid:<id>` reference with no matching entry is rejected::
+
+    >>> fapi.resolve_reference(
+    ...     entry, Reference({"reference": "urn:uuid:unknown"}), "Patient",
+    ...     "x")
+    Traceback (most recent call last):
+    ...
+    ReferenceValidationError: No entry with fullUrl 'urn:uuid:unknown' in this
+    Bundle
+
+A `{Resource}/{id}` reference resolves to the existing object with that FHIR
+id::
+
+    >>> existing = Reference({
+    ...     "reference": "Patient/%s" % fapi.get_fhir_id(patient)})
+    >>> fapi.resolve_reference(
+    ...     incoming("Patient", mrn), existing, "Patient", "x") == patient
+    True
+
+But is ambiguous when the bundle has an entry of that resource type too::
+
+    >>> fapi.resolve_reference(entry, existing, "Patient", "x")
+    Traceback (most recent call last):
+    ...
+    AmbiguousReferenceError: Reference 'Patient/...' is ambiguous: ...
+
+
 get_secondary_resources
 ~~~~~~~~~~~~~~~~~~~~~~~
 
