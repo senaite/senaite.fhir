@@ -195,6 +195,44 @@ No Patient was created, but a new sample, for the existing Client and Contact:
     True
 
 
+An existing Client with a new Practitioner
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ServiceRequest can refer to an existing Client and to a Practitioner
+entry of the bundle that is not known by SENAITE yet. The new Contact is
+created for the Client the ServiceRequest refers to:
+
+    >>> before = counts()
+    >>> bundle = json.loads(raw)
+    >>> remove_entries(bundle, "Patient", "Organization")
+    >>> practitioner = get_entry(bundle, "Practitioner")["resource"]
+    >>> practitioner["identifier"][0]["value"] = "PRACT-DR-NEW"
+    >>> practitioner["name"][0]["family"] = "Newcomer"
+    >>> get_service_request(bundle)["subject"]["reference"] = patient_url
+    >>> get_client_reference(bundle)["reference"] = organization_url
+
+    >>> status, response = post_bundle(bundle)
+    >>> status
+    '200 OK'
+    >>> [e["response"]["status"] for e in response["entry"]
+    ...  if e["fullUrl"].startswith("Practitioner/")]
+    [u'201 Created']
+
+    >>> after = counts()
+    >>> after[1] == before[1] + 1
+    True
+    >>> new_sample = api.get_object_by_uid(
+    ...     fapi.get_uuid(get_response_url(
+    ...         response, "ServiceRequest").split("/")[-1]).hex)
+    >>> new_contact = new_sample.getContact()
+    >>> new_contact == contact
+    False
+    >>> new_contact.getFHIRExternalID()
+    'PRACT-DR-NEW'
+    >>> api.get_parent(new_contact) == client
+    True
+
+
 Rejection: a urn:uuid reference with no matching entry
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -346,3 +384,25 @@ ServiceRequest can only refer to a new one, from the same bundle:
     >>> show(get_rejection(bundle))
     business-rule [u'MSG_LOCAL_FAIL'] Bundle.entry[4].resource.specimen.reference
     Specimen references must not use ResourceType/{id} format. Specimen is always created new. Reference the Specimen entry in this Bundle using urn:uuid:... instead.
+
+
+Rejection: a Contact of another Client
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An existing Practitioner must be a Contact of the Client of the sample, who
+would receive its results otherwise:
+
+    >>> another_client = api.create(portal.clients, "Client",
+    ...                             Name="Another Lab", ClientID="ANOTHER")
+    >>> another_contact = api.create(another_client, "Contact",
+    ...                              Firstname="Another", Surname="Contact")
+    >>> transaction.commit()
+    >>> another_url = "Practitioner/{}".format(
+    ...     fapi.get_fhir_id(another_contact, "Practitioner"))
+
+    >>> bundle = json.loads(raw)
+    >>> remove_entries(bundle, "Practitioner")
+    >>> get_service_request(bundle)["requester"]["reference"] = another_url
+    >>> show(get_rejection(bundle))
+    business-rule [u'MSG_LOCAL_FAIL'] Bundle.entry[3].resource.requester.reference
+    Practitioner/... is not a contact of the Client of this ServiceRequest

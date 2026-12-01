@@ -13,6 +13,7 @@ from senaite.fhir.converter import to_fhir_datetime
 from senaite.fhir.converter import to_fhir_profile_url
 from senaite.fhir.converter import to_fhir_identifier as to_fhir_id
 from senaite.fhir.converter.person import ResourceToPerson
+from senaite.fhir.exceptions import ReferenceValidationError
 from senaite.fhir.exceptions import ServiceRequestValidationError
 from senaite.fhir.interfaces import IContentActionToFHIR
 from senaite.fhir.interfaces import IContentToFHIR
@@ -327,6 +328,15 @@ class ResourceToAnalysisRequest(ResourceToContent):
         # an existing contact (Practitioner/<id>) or a bundle entry
         sibling = self.resolve_reference("requester", "Practitioner")
         if not fapi.is_fhir_resource(sibling):
+            # the contact must belong to the client of the sample
+            client = self.get_client()
+            if api.get_uid(api.get_parent(sibling)) != api.get_uid(client):
+                reference = self.get_reference("requester").reference
+                raise ReferenceValidationError(
+                    "%s is not a contact of the Client of this "
+                    "ServiceRequest" % reference,
+                    self.get_reference_expression("requester"),
+                    code="business-rule", coding="MSG_LOCAL_FAIL")
             return sibling
 
         # search the counterpart contact of the practitioner, by its external
