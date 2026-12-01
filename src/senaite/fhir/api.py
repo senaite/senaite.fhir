@@ -22,7 +22,6 @@ from senaite.fhir.config import FHIR_STORAGE_KEY
 from senaite.fhir.config import SECONDARY_RESOURCES_KEY
 from senaite.fhir.config import SERVER_OWNED_ELEMENTS
 from senaite.fhir.config import SYSTEM_CODES
-from senaite.fhir.config import URN_UUID_PREFIX
 from senaite.fhir.exceptions import AmbiguousReferenceError
 from senaite.fhir.exceptions import FHIRAPIError
 from senaite.fhir.exceptions import IdentifierValidationError
@@ -758,8 +757,8 @@ def resolve_reference(resource, reference, resource_type, expression,
     A `urn:uuid:<id>` reference points to the entry of the same bundle whose
     `fullUrl` is exactly the reference. A `{Resource}/{id}` reference points to
     an existing object, by the FHIR id SENAITE returned in the `fullUrl` of a
-    bundle response, and is ambiguous if an entry of the same bundle resolves
-    to that object as well. Neither falls back to the other.
+    bundle response, and is ambiguous if the same bundle has an entry of that
+    resource type as well. Neither falls back to the other.
 
     :param resource: the FHIR resource of a bundle entry holding the reference
     :param reference: the Reference data type to resolve
@@ -776,7 +775,7 @@ def resolve_reference(resource, reference, resource_type, expression,
             "%s is required" % expression, expression=[expression],
             code="required")
 
-    if value.startswith(URN_UUID_PREFIX):
+    if reference.is_urn_uuid():
         bundle = resource.get("_bundle")
         entry = bundle.get_raw_entry(value) if bundle else None
         if not entry:
@@ -806,14 +805,12 @@ def resolve_reference(resource, reference, resource_type, expression,
     if not obj:
         raise ReferenceNotFoundError(value, resource_type, expression)
 
-    # ambiguous if an entry of the bundle is that same object too
+    # ambiguous if the bundle has an entry of that resource type too
     bundle = resource.get("_bundle")
-    siblings = bundle.entry if bundle else []
-    for sibling in siblings:
-        if sibling.resourceType != resource_type:
-            continue
-        match = find_object_for(sibling, default=None)
-        if match and api.get_uid(match) == api.get_uid(obj):
+    entries = bundle.get("entry") if bundle else None
+    for entry in entries or []:
+        entry_type = (entry.get("resource") or {}).get("resourceType")
+        if entry_type == resource_type:
             raise AmbiguousReferenceError(value, resource_type, expression)
 
     return obj

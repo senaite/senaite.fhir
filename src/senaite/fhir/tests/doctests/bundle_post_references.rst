@@ -349,15 +349,26 @@ Nor is a resource of another type:
 Rejection: an ambiguous reference
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The fixture's Patient entry resolves to the Patient created by the first post
-(by its business identifiers), so referring to that same Patient by its FHIR
-id is ambiguous:
+A `{Resource}/{id}` reference is ambiguous when the bundle has an entry of
+that resource type too. The fixture's Patient entry is the Patient created by
+the first post, so referring to it by its FHIR id is ambiguous:
 
     >>> bundle = json.loads(raw)
     >>> get_service_request(bundle)["subject"]["reference"] = patient_url
     >>> show(get_rejection(bundle))
     conflict [u'MSG_LOCAL_FAIL'] Bundle.entry[4].resource.subject.reference
     Reference 'Patient/...' is ambiguous: Patient with this ID exists in SENAITE, but a Patient entry is also present in this Bundle. Either remove the Patient from the Bundle and use the existing resource, or remove the reference and use the urn:uuid from the Bundle entry.
+
+Also when the Patient entry is another patient: the bundle includes a
+Patient, so it is not clear which one the reference means:
+
+    >>> bundle = json.loads(raw)
+    >>> patient = get_entry(bundle, "Patient")["resource"]
+    >>> for identifier in patient["identifier"]:
+    ...     identifier["value"] = "MRN-SOMEONE-ELSE"
+    >>> get_service_request(bundle)["subject"]["reference"] = patient_url
+    >>> print(get_rejection(bundle)["code"])
+    conflict
 
 The same applies to the Organization and the Practitioner:
 

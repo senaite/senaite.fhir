@@ -32,7 +32,7 @@ class Reference(Element):
         """Returns whether this is a `urn:uuid:<id>` reference, which points
         to the entry of the same bundle whose `fullUrl` is the reference
         """
-        return self.reference.startswith(URN_UUID_PREFIX)
+        return (self.reference or "").startswith(URN_UUID_PREFIX)
 
     def UUID(self):
         """Handy accessor that returns the UUID of the reference
