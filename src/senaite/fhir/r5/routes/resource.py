@@ -17,7 +17,6 @@ from senaite.fhir.config import INSTRUMENT_SERVICE_REQUEST_STATUSES
 from senaite.fhir.converter import to_fhir_datetime
 from senaite.fhir.converter import to_fhir_profile_url
 from senaite.fhir.finder.sampletype import SampleTypeFinder
-from senaite.fhir.interfaces import IBundleResource
 from senaite.fhir.r5 import add_route
 from senaite.fhir.resource.bundleresponse import BundleResponseResource
 from senaite.fhir.resource.operationoutcome import OperationOutcome
@@ -102,6 +101,13 @@ def post(context, request, resource_type=None):
 
     # get the FHIR resources from the request
     resources = get_fhir_resources()
+
+    # the body is either a Bundle or a single resource POSTed on its own. The
+    # latter gets its logical id from SENAITE: ignore the one it carries
+    direct = not any(map(fapi.is_fhir_bundle, resources))
+    if direct:
+        for resource in resources:
+            resource.pop("id", None)
 
     # reject the entries that carry a logical id, and the conditional creates
     # of resource types that do not support them, before anything is processed
@@ -210,6 +216,13 @@ def post(context, request, resource_type=None):
             if resource.text:
                 obs["text"] = resource.text
             return obs
+
+        # a resource POSTed on its own is returned as SENAITE renders it,
+        # with the id SENAITE assigned to it
+        if direct:
+            request.response.setStatus(int(status.split(" ")[0]))
+            return fapi.to_fhir_resource(
+                obj, resource_type=resource.resourceType)
 
     # the resources are processed in dependency order: restore the order of
     # the request, as required by FHIR. Entries without a position go first
@@ -948,7 +961,7 @@ def get_fhir_resources():
         resource = fapi.to_fhir_resource(record)
 
         # if the resource is a Bundle, extract all contained resources
-        if IBundleResource.providedBy(resource):
+        if fapi.is_fhir_bundle(resource):
             for entry in resource.entry:
                 # convert each entry to a FHIR resource
                 entry_res = fapi.to_fhir_resource(entry)

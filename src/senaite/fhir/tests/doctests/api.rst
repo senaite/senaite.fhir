@@ -544,6 +544,16 @@ The storage is created on first access and re-used afterwards::
     ...
     ValueError: Type not supported: <type 'dict'>
 
+A resource without id, e.g. one POSTed on its own, is given the id the object
+already has for its resource type::
+
+    >>> no_id = fapi.to_fhir_resource({"resourceType": "Patient"})
+    >>> fapi.link_fhir_resource(patient, no_id)
+    >>> no_id.id == str(fapi.get_uuid(resource))
+    True
+    >>> fapi.get_fhir_uid(patient) == fapi.get_uid(resource)
+    True
+
 
 create
 ~~~~~~
@@ -653,6 +663,17 @@ So does anything that is neither a SENAITE UID nor a FHIR id::
     ...
     FHIRAPIError: Not Found
     >>> fapi.get_object("not-a-uid", default=None) is None
+    True
+
+A resource without id has no counterpart linked yet, so it is not resolved
+either::
+
+    >>> no_id = fapi.to_fhir_resource({"resourceType": "Patient"})
+    >>> fapi.get_object(no_id)
+    Traceback (most recent call last):
+    ...
+    FHIRAPIError: Not Found
+    >>> fapi.get_object(no_id, default=None) is None
     True
 
 
@@ -1138,6 +1159,23 @@ Nor is one whose entry is not in its bundle::
 A resource outside a bundle is not checked::
 
     >>> fapi.validate_no_logical_id(incoming("Patient", mrn))
+
+
+is_fhir_bundle
+~~~~~~~~~~~~~~
+
+`fapi.is_fhir_bundle` returns whether the given resource is a Bundle::
+
+    >>> bundle = bundle_with()
+    >>> fapi.is_fhir_bundle(bundle)
+    True
+
+The resources of its entries are not::
+
+    >>> fapi.is_fhir_bundle(bundle.entry[0])
+    False
+    >>> fapi.is_fhir_bundle(incoming("Patient", mrn))
+    False
 
 
 get_secondary_resources
