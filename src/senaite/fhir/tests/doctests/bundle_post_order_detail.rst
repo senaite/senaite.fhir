@@ -106,8 +106,8 @@ Find and return the ServiceRequest entry dict from the bundle:
     ...             return entry
     ...     raise KeyError("No ServiceRequest entry in bundle")
 
-Replace the ServiceRequest's entry fullUrl so each scenario creates a distinct
-object rather than updating a previous one:
+Give the ServiceRequest's entry another fullUrl. The placeholders are only
+meaningful within their bundle, so each scenario creates a new Sample anyway:
 
     >>> def set_sr_id(bundle, new_id):
     ...     entry = get_sr_entry(bundle)

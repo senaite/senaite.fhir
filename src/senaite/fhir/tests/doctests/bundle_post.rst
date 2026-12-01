@@ -461,6 +461,48 @@ Nor was the Contact of the other Client modified:
     >>> fapi.get_fhir_id(another_contact, "Practitioner") == practitioner_id
     False
 
+A Contact linked to a FHIR id before, e.g. to the placeholder of a bundle
+posted when placeholders were still linked, keeps it. Link the Contact to a
+FHIR id as it was done then:
+
+    >>> legacy_id = "0a0a0a0a-2222-4333-8444-555566667777"
+    >>> fapi.set_fhir_uids(contact, Practitioner=fapi.get_uuid(legacy_id).hex)
+    >>> transaction.commit()
+    >>> fapi.get_object(legacy_id) == contact
+    True
+
+Post the bundle with another placeholder for the `Practitioner`, so it is
+matched by its external ID:
+
+    >>> legacy = json.loads(raw)
+    >>> placeholder_id = "0b0b0b0b-3333-4444-8555-666677778888"
+    >>> for entry in legacy["entry"]:
+    ...     resource = entry["resource"]
+    ...     if resource["resourceType"] == "Practitioner":
+    ...         entry["fullUrl"] = "urn:uuid:{}".format(placeholder_id)
+    ...     if resource["resourceType"] == "ServiceRequest":
+    ...         reference = "urn:uuid:{}".format(placeholder_id)
+    ...         resource["requester"]["reference"] = reference
+
+    >>> browser.post("{}/Bundle".format(fhir_url), json.dumps(legacy),
+    ...              content_type="application/json")
+    >>> response = json.loads(browser.contents)
+    >>> [e["response"]["status"] for e in response["entry"]
+    ...  if e["fullUrl"].startswith("Practitioner/")]
+    [u'200 OK']
+
+The Contact keeps the FHIR id it had, still resolves by it, and the response
+returns it:
+
+    >>> portal._p_jar.sync()
+    >>> fapi.get_fhir_id(contact, "Practitioner") == legacy_id
+    True
+    >>> fapi.get_object(legacy_id) == contact
+    True
+    >>> "Practitioner/{}".format(legacy_id) in [
+    ...     e["fullUrl"] for e in response["entry"]]
+    True
+
 The external ID of the `Practitioner` is required. Posting it without is
 rejected, and the Contact keeps the external ID it already has:
 
@@ -496,8 +538,8 @@ medical record number. Create a Patient manually first::
     >>> before = len([obj for obj in portal.patients.objectValues()
     ...               if api.get_portal_type(obj) == "Patient"])
 
-Post a Patient resource carrying a *different* logical id but the same MRN,
-so it can only be matched by MRN (not by FHIR UID)::
+Post a Patient resource with the same MRN. The logical id of a resource
+POSTed on its own is ignored, so it can only be matched by MRN::
 
     >>> incoming = {
     ...     "resourceType": "Patient",
@@ -520,11 +562,10 @@ so it can only be matched by MRN (not by FHIR UID)::
 
 The existing Patient is matched and updated, not duplicated::
 
-    >>> entries = response["entry"]
-    >>> entries[0]["fullUrl"].split("/")[0]
+    >>> response["resourceType"]
     u'Patient'
-    >>> entries[0]["response"]["status"]
-    u'200 OK'
+    >>> browser.headers["Status"]
+    '200 OK'
 
     >>> portal._p_jar.sync()
     >>> after = len([obj for obj in portal.patients.objectValues()
@@ -532,12 +573,13 @@ The existing Patient is matched and updated, not duplicated::
     >>> after == before
     True
 
-It is now linked to the posted resource's FHIR id, so resolving by that id
-returns the same manually-created Patient::
+It keeps its own FHIR id, and the posted id is not linked to it::
 
-    >>> match = fapi.get_object_by_fhir_uid(
-    ...     "bbbbbbbb-bbbb-5bbb-9bbb-bbbbbbbbbbbb", "Patient")
-    >>> fapi.get_uid(match) == fapi.get_uid(manual)
+    >>> response["id"] == fapi.get_fhir_id(manual, "Patient")
     True
-    >>> match.getPhone()
+    >>> fapi.get_object_by_fhir_uid(
+    ...     "bbbbbbbb-bbbb-5bbb-9bbb-bbbbbbbbbbbb", "Patient",
+    ...     default=None) is None
+    True
+    >>> manual.getPhone()
     '+61 3 9444 5555'

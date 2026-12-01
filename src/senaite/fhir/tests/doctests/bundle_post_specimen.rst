@@ -219,6 +219,19 @@ Fetching the Specimen by its FHIR id also works:
     >>> single == response_specimen
     True
 
+The ServiceRequest of the bundle shares that id, as both are identified by
+the Sample's own UID. The id resolves to the Sample, also when the lookup is
+scoped to the Sample's type, and `GET /Specimen` renders the Specimen (see
+above), not the ServiceRequest:
+
+    >>> fapi.get_fhir_id(sample, "ServiceRequest") == stored_fhir_id
+    True
+    >>> fapi.get_object(stored_fhir_id) == sample
+    True
+    >>> fapi.get_object_by_fhir_uid(
+    ...     stored_fhir_id, "AnalysisRequest") == sample
+    True
+
 But not by the placeholder of the entry's fullUrl:
 
     >>> browser.open("{}/Specimen/{}".format(fhir_url, placeholder))

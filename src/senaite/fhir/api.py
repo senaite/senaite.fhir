@@ -31,6 +31,7 @@ from senaite.fhir.exceptions import LogicalIdValidationError
 from senaite.fhir.exceptions import ReferenceNotFoundError
 from senaite.fhir.exceptions import ReferenceValidationError
 from senaite.fhir.exceptions import ResourceValidationError
+from senaite.fhir.interfaces import IBundleResource
 from senaite.fhir.interfaces import IContentActionToFHIR
 from senaite.fhir.interfaces import IContentFinder
 from senaite.fhir.interfaces import IContentToFHIR
@@ -66,6 +67,12 @@ def is_fhir_resource(obj):
     """Returns whether the thing is a FHIR Resource object
     """
     return IFHIRResource.providedBy(obj)
+
+
+def is_fhir_bundle(obj):
+    """Returns whether the thing is a FHIR Bundle resource
+    """
+    return IBundleResource.providedBy(obj)
 
 
 def is_reportable(analysis):
@@ -436,6 +443,12 @@ def get_object(thing, default=_marker):
     # searched across all portal types, resolving e.g. a Specimen to the
     # AnalysisRequest that cross-references its UID instead of a SampleType.
     if is_fhir_resource(thing):
+        # a resource without id, e.g. one POSTed directly, has no counterpart
+        # linked yet
+        if not thing.id:
+            if default is _marker:
+                fail(msg="Not Found", status=404)
+            return default
         fhir_uid = get_uid(thing)
         portal_type = get_portal_type(thing)
         return get_object_by_fhir_uid(fhir_uid, portal_type, default=default)
@@ -995,6 +1008,11 @@ def link_fhir_resource(obj, resource, secondary=False):
     unless that slot already holds a snapshot of a *different* resource type,
     in which case it is left untouched (see below).
 
+    A resource without id is given the id the object already has for its
+    resource type, or else the object's own UID (see `get_fhir_id`). So is
+    the resource of a bundle entry, whose id is only a placeholder within the
+    bundle and is never linked.
+
     Pass `secondary=True` for a resource that has no counterpart content type
     in SENAITE, e.g. the `Specimen` of an AnalysisRequest. There is no live
     content to rebuild such a resource from, so it is snapshotted in the
@@ -1016,18 +1034,26 @@ def link_fhir_resource(obj, resource, secondary=False):
     if not IFHIRContent.providedBy(obj):
         alsoProvides(obj, IFHIRContent)
 
-    # get the uid and resourceType
-    resource_uid = get_uid(resource)
+    # a resource without id, e.g. one POSTed directly, is identified by the
+    # id the object already has for its type, or else by the object's UID
     resource_type = resource.resourceType
+    if not resource.id:
+        fhir_id = get_fhir_id(obj, resource_type=resource_type)
+        resource["id"] = fhir_id or str(get_uuid(obj))
+
+    # get the uid
+    resource_uid = get_uid(resource)
 
     # the id of a bundle entry is a placeholder only meaningful within its
     # bundle (see `bundle.get_entry_id`): keep track of the object for the
     # other entries of the bundle, but never link the placeholder to it. The
-    # counterpart resource is identified by the object's own UID instead
+    # counterpart resource keeps the id the object already has for its type,
+    # or else is identified by the object's own UID
     bundle = resource.get("_bundle")
     if bundle:
         bundle.set_object(resource, obj)
-        resource_uid = api.get_uid(obj)
+        resource_uid = get_fhir_uid(obj, resource_type=resource_type)
+        resource_uid = resource_uid or api.get_uid(obj)
 
     # link the resource's UID to the given object
     kwargs = {resource_type: resource_uid}
