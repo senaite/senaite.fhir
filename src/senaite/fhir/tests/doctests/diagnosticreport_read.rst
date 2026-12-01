@@ -236,6 +236,14 @@ one entry is present:
     >>> result[0]["display"]
     u'Copper'
 
+The report references every Specimen on which it is based. A regular report
+therefore has a single ``specimen`` reference to its Sample:
+
+    >>> resource["specimen"] == [{
+    ...     "reference": "Specimen/{}".format(uuid.UUID(sample_uid)),
+    ... }]
+    True
+
 The ``presentedForm`` list carries the base64-encoded PDF that was
 attached to the report:
 
@@ -246,6 +254,35 @@ attached to the report:
     u'application/pdf'
     >>> presented_form[0]["title"]
     u'HH-report.pdf'
+
+
+Multi-sample Report Specimens
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a multi-sample report, ``specimen`` carries the primary Sample and every
+contained Sample. The primary sample may also occur among the contained
+samples, but it must be referenced only once:
+
+    >>> values_multi_sample = dict(values)
+    >>> values_multi_sample["ClientSampleID"] = "EXT-999-666-334"
+    >>> multi_sample = create_analysisrequest(
+    ...     client, request, values_multi_sample, [Cu.UID()])
+    >>> multi_report = api.create(
+    ...     sample, "ResultsReport", sample=sample.UID())
+    >>> multi_report.setContainedSamples([sample.UID(), multi_sample.UID()])
+    >>> multi_report.setPdf({
+    ...     "data": b"%PDF-1.4 fake multi-sample diagnostic report",
+    ...     "filename": u"HH-multi-sample-report.pdf",
+    ...     "contentType": "application/pdf",
+    ... })
+    >>> from senaite.fhir.converter.diagnosticreport import ResultsReportToResource
+    >>> multi_resource = ResultsReportToResource(multi_report).to_fhir_resource()
+    >>> multi_resource["specimen"] == [{
+    ...     "reference": "Specimen/{}".format(uuid.UUID(sample.UID())),
+    ... }, {
+    ...     "reference": "Specimen/{}".format(uuid.UUID(multi_sample.UID())),
+    ... }]
+    True
 
 
 Fetch by UID Alone

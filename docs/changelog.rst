@@ -4,6 +4,7 @@ Changelog
 1.0.0 (Unreleased)
 ------------------
 
+- #59 Add specimens to diagnostic reports
 - #54 Resolve Clients by ClientID only, rejecting duplicates and empty names
 - #52 Fix the creation of a Client from an Organization
 - #49 Preserve request order in transaction response bundles

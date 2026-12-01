@@ -21,6 +21,7 @@ class DiagnosticReportResource(FHIRResource):
         ("status", "1..1"),
         ("code", "1..1"),
         ("subject", "0..1"),
+        ("specimen", "0..*"),
         ("result", "0..*"),
         ("presentedForm", "0..1"),
     )
@@ -64,6 +65,14 @@ class DiagnosticReportResource(FHIRResource):
         """
         element = self.get("subject")
         return Reference(element) if element else None
+
+    @property
+    def specimen(self):
+        """Specimens on which this diagnostic report is based.
+        https://www.hl7.org/fhir/R5/diagnosticreport-definitions.html#DiagnosticReport.specimen
+        """
+        data = self.get("specimen") or []
+        return [Reference(item) for item in data]
 
     @property
     def result(self):

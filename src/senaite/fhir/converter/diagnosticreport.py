@@ -42,6 +42,7 @@ class ResultsReportToResource(object):
             "code": self.get_code(),
             "identifier": self.get_identifier(),
             "subject": self.get_subject(),
+            "specimen": self.get_specimen(),
             "result": self.get_result(),
             "presentedForm": self.get_presented_form(),
         }
@@ -133,6 +134,20 @@ class ResultsReportToResource(object):
                 fapi.get_fhir_id(patient, resource_type="Patient")
             ),
         }
+
+    def get_specimen(self):
+        """Return the specimens on which this report is based
+        """
+        samples = [self.get_sample()] + self.report.getContainedSamples()
+        specimen = []
+        seen = set()
+        for sample in filter(None, samples):
+            uid = fapi.get_uuid(sample)
+            if uid in seen:
+                continue
+            seen.add(uid)
+            specimen.append({"reference": "Specimen/{}".format(uid)})
+        return specimen
 
     def get_result(self):
         sample = self.get_sample()
