@@ -935,7 +935,9 @@ def link_fhir_resource(obj, resource, secondary=False):
     in which case it is left untouched (see below).
 
     A resource without id is given the id the object already has for its
-    resource type, or else the object's own UID (see `get_fhir_id`).
+    resource type, or else the object's own UID (see `get_fhir_id`). So is
+    the resource of a bundle entry, whose id is only a placeholder within the
+    bundle and is never linked.
 
     Pass `secondary=True` for a resource that has no counterpart content type
     in SENAITE, e.g. the `Specimen` of an AnalysisRequest. There is no live
@@ -971,11 +973,13 @@ def link_fhir_resource(obj, resource, secondary=False):
     # the id of a bundle entry is a placeholder only meaningful within its
     # bundle (see `bundle.get_entry_id`): keep track of the object for the
     # other entries of the bundle, but never link the placeholder to it. The
-    # counterpart resource is identified by the object's own UID instead
+    # counterpart resource keeps the id the object already has for its type,
+    # or else is identified by the object's own UID
     bundle = resource.get("_bundle")
     if bundle:
         bundle.set_object(resource, obj)
-        resource_uid = api.get_uid(obj)
+        resource_uid = get_fhir_uid(obj, resource_type=resource_type)
+        resource_uid = resource_uid or api.get_uid(obj)
 
     # link the resource's UID to the given object
     kwargs = {resource_type: resource_uid}

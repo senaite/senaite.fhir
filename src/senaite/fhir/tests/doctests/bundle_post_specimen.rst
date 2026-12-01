@@ -219,6 +219,23 @@ Fetching the Specimen by its FHIR id also works:
     >>> single == response_specimen
     True
 
+The ServiceRequest of the bundle shares that id, as both are identified by
+the Sample's own UID. The id resolves to the Sample:
+
+    >>> fapi.get_fhir_id(sample, "ServiceRequest") == stored_fhir_id
+    True
+    >>> fapi.get_object(stored_fhir_id) == sample
+    True
+
+And each resource type renders its own resource:
+
+    >>> browser.open("{}/ServiceRequest/{}".format(fhir_url, stored_fhir_id))
+    >>> service_request = json.loads(browser.contents)
+    >>> service_request["resourceType"]
+    u'ServiceRequest'
+    >>> service_request["id"] == stored_fhir_id
+    True
+
 But not by the placeholder of the entry's fullUrl:
 
     >>> browser.open("{}/Specimen/{}".format(fhir_url, placeholder))
