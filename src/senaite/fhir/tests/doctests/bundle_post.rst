@@ -496,8 +496,8 @@ medical record number. Create a Patient manually first::
     >>> before = len([obj for obj in portal.patients.objectValues()
     ...               if api.get_portal_type(obj) == "Patient"])
 
-Post a Patient resource carrying a *different* logical id but the same MRN,
-so it can only be matched by MRN (not by FHIR UID)::
+Post a Patient resource with the same MRN. The logical id of a resource
+POSTed on its own is ignored, so it can only be matched by MRN::
 
     >>> incoming = {
     ...     "resourceType": "Patient",
@@ -520,11 +520,10 @@ so it can only be matched by MRN (not by FHIR UID)::
 
 The existing Patient is matched and updated, not duplicated::
 
-    >>> entries = response["entry"]
-    >>> entries[0]["fullUrl"].split("/")[0]
+    >>> response["resourceType"]
     u'Patient'
-    >>> entries[0]["response"]["status"]
-    u'200 OK'
+    >>> browser.headers["Status"]
+    '200 OK'
 
     >>> portal._p_jar.sync()
     >>> after = len([obj for obj in portal.patients.objectValues()
@@ -532,12 +531,13 @@ The existing Patient is matched and updated, not duplicated::
     >>> after == before
     True
 
-It is now linked to the posted resource's FHIR id, so resolving by that id
-returns the same manually-created Patient::
+It keeps its own FHIR id, and the posted id is not linked to it::
 
-    >>> match = fapi.get_object_by_fhir_uid(
-    ...     "bbbbbbbb-bbbb-5bbb-9bbb-bbbbbbbbbbbb", "Patient")
-    >>> fapi.get_uid(match) == fapi.get_uid(manual)
+    >>> response["id"] == fapi.get_fhir_id(manual, "Patient")
     True
-    >>> match.getPhone()
+    >>> fapi.get_object_by_fhir_uid(
+    ...     "bbbbbbbb-bbbb-5bbb-9bbb-bbbbbbbbbbbb", "Patient",
+    ...     default=None) is None
+    True
+    >>> manual.getPhone()
     '+61 3 9444 5555'

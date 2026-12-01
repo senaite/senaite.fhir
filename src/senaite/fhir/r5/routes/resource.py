@@ -17,7 +17,6 @@ from senaite.fhir.config import INSTRUMENT_SERVICE_REQUEST_STATUSES
 from senaite.fhir.converter import to_fhir_datetime
 from senaite.fhir.converter import to_fhir_profile_url
 from senaite.fhir.finder.sampletype import SampleTypeFinder
-from senaite.fhir.interfaces import IBundleResource
 from senaite.fhir.r5 import add_route
 from senaite.fhir.resource.bundleresponse import BundleResponseResource
 from senaite.fhir.resource.operationoutcome import OperationOutcome
@@ -211,6 +210,13 @@ def post(context, request, resource_type=None):
             if resource.text:
                 obs["text"] = resource.text
             return obs
+
+        # a resource POSTed on its own, outside a bundle, is returned as
+        # SENAITE renders it, with the id SENAITE assigned to it
+        if not resource.get("_bundle"):
+            request.response.setStatus(int(status.split(" ")[0]))
+            return fapi.to_fhir_resource(
+                obj, resource_type=resource.resourceType)
 
     # the resources are processed in dependency order: restore the order of
     # the request, as required by FHIR. Entries without a position go first
@@ -938,7 +944,9 @@ def get_device_bundle(_context, request):
 
 
 def get_fhir_resources():
-    """Returns the resources from the request
+    """Returns the resources from the request: the entries of a POSTed
+    Bundle followed by the Bundle itself, or the resource POSTed on its own,
+    without the logical id it carries, as SENAITE assigns it
     """
     resources = []
 
@@ -949,7 +957,7 @@ def get_fhir_resources():
         resource = fapi.to_fhir_resource(record)
 
         # if the resource is a Bundle, extract all contained resources
-        if IBundleResource.providedBy(resource):
+        if fapi.is_fhir_bundle(resource):
             for entry in resource.entry:
                 # convert each entry to a FHIR resource
                 entry_res = fapi.to_fhir_resource(entry)
@@ -957,6 +965,10 @@ def get_fhir_resources():
                     continue
                 # add to the resources list
                 resources.append(entry_res)
+        elif resource:
+            # a resource POSTed on its own, outside a bundle, gets its
+            # logical id from SENAITE: ignore the one it carries, if any
+            resource.pop("id", None)
 
         # append the resource
         resources.append(resource)

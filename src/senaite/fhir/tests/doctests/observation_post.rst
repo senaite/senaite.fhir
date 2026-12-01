@@ -300,26 +300,31 @@ The previously submitted result is left untouched:
     '140'
 
 
-Validation: Observation.id cannot be reused for another Analysis
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Observation.id is ignored
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
-An Observation identity remains linked to the Analysis it first updated. It
-cannot subsequently be used with another Analysis' ServiceRequest.
-
-This matters beyond the result: `note` is applied to the Analysis-level
-`Remarks` field, so an Observation reused across two Analyses would claim two
-different remark values under a single identity.
+The logical id of a resource is assigned by SENAITE. The `id` of a POSTed
+Observation, if any, is ignored: the response carries the id of the Analysis
+the result was applied to instead:
 
     >>> first_analysis = new_analysis()
-    >>> first_resource = post_observation(observation_for(
-    ...     first_analysis, note="First run, sample lipemic."))
+    >>> payload = observation_for(
+    ...     first_analysis, note="First run, sample lipemic.")
+    >>> first_resource = post_observation(payload)
     >>> status_code()
     200
-    >>> portal._p_jar.sync()
-    >>> first_analysis.getRemarks()
-    'First run, sample lipemic.'
+    >>> first_resource["id"] == payload["id"]
+    False
+    >>> first_resource["id"] == fapi.get_fhir_id(first_analysis, "Observation")
+    True
 
-Reusing that Observation id for another Analysis is rejected, notes and all:
+The posted id is not linked to the Analysis:
+
+    >>> fapi.get_object_by_fhir_uid(payload["id"], default=None) is None
+    True
+
+So posting the id of that Observation for another Analysis applies the result
+to the Analysis its `basedOn` refers to:
 
     >>> second_analysis = new_analysis()
     >>> payload = observation_for(second_analysis, value=150,
@@ -327,24 +332,48 @@ Reusing that Observation id for another Analysis is rejected, notes and all:
     >>> payload["id"] = first_resource["id"]
     >>> resource = post_observation(payload)
     >>> status_code()
-    409
-    >>> resource["issue"][0]["code"]
-    u'conflict'
-    >>> resource["issue"][0]["expression"]
-    [u'Observation.id']
-    >>> resource["issue"][0]["details"]["text"]
-    u'Observation.id is already linked to different Analysis'
-
-The second Analysis is left untouched -- it took neither the result nor the
-remark:
+    200
+    >>> resource["id"] == fapi.get_fhir_id(second_analysis, "Observation")
+    True
 
     >>> portal._p_jar.sync()
     >>> second_analysis.getResult()
-    ''
+    '150'
     >>> second_analysis.getRemarks()
-    ''
+    'Second run, different remark.'
 
-...and the remark of the Analysis that owns the Observation is not overwritten:
+...and the first Analysis keeps its own result and remark:
 
+    >>> first_analysis.getResult()
+    '140'
     >>> first_analysis.getRemarks()
     'First run, sample lipemic.'
+
+
+Observation without id
+~~~~~~~~~~~~~~~~~~~~~~
+
+An Observation without `id` is accepted too:
+
+    >>> analysis = new_analysis()
+    >>> payload = observation_for(analysis, value=138)
+    >>> del payload["id"]
+    >>> resource = post_observation(payload)
+    >>> status_code()
+    200
+    >>> resource["id"] == fapi.get_fhir_id(analysis, "Observation")
+    True
+
+    >>> portal._p_jar.sync()
+    >>> analysis.getResult()
+    '138'
+    >>> api.get_workflow_status_of(analysis)
+    'to_be_verified'
+
+An empty Observation is rejected as invalid, not as an internal error:
+
+    >>> resource = post_observation({"resourceType": "Observation"})
+    >>> status_code()
+    400
+    >>> resource["resourceType"]
+    u'OperationOutcome'
