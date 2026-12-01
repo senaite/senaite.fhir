@@ -4,6 +4,7 @@ Changelog
 1.0.0 (Unreleased)
 ------------------
 
+- #56 Resolve urn:uuid references within the bundle
 - #55 Stop mapping bundle entry fullUrl placeholders to SENAITE objects
 - #60 Ignore the id of a Patient or Observation POSTed outside a bundle
 - #54 Resolve Clients by ClientID only, rejecting duplicates and empty names

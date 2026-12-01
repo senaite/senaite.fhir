@@ -7,6 +7,7 @@ from senaite.fhir.exceptions import ResourceValidationError
 from senaite.fhir.interfaces import IFHIRToContent
 from senaite.fhir.interfaces import IPractitionerResource
 from zope.component import adapter
+from zope.component import getAdapter
 from zope.interface import implementer
 
 
@@ -29,11 +30,17 @@ class ResourceToContact(ResourceToPerson):
 
     def get_parent(self):
         """Returns the parent object to which the counterpart object should
-        belong to
+        belong to: the client of the ServiceRequest of the bundle, either an
+        Organization entry or an existing client it refers to. Without a
+        ServiceRequest, the client of the Organization entry of the bundle
         """
         bundle = self.resource.get("_bundle")
         if not bundle:
             return None
+        service_request = bundle.first_entry("resourceType", "ServiceRequest")
+        if service_request:
+            converter = getAdapter(service_request, IFHIRToContent)
+            return converter.get_client()
         org = bundle.first_entry("resourceType", "Organization")
         return fapi.find_object_for(org, default=None)
 
