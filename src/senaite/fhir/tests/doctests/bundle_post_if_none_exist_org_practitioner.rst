@@ -62,9 +62,8 @@ Helpers:
     ...                 if api.get_portal_type(obj) == "Client"])
 
 The Organization's placeholder id is also referenced by the ServiceRequest's
-`SenaiteClient` extension, so repointing it (same reason as
-`bundle_post_if_none_exist`'s `set_patient_id`, avoiding a later scenario's
-link stealing an earlier one's FHIR id) means updating both:
+`SenaiteClient` extension, so giving it another placeholder id (as
+`bundle_post_if_none_exist`'s `set_patient_id` does) means updating both:
 
     >>> def set_org_id(bundle, new_id):
     ...     entry = get_entry(bundle, "Organization")
@@ -73,11 +72,9 @@ link stealing an earlier one's FHIR id) means updating both:
     ...     ext = sr_entry["resource"]["extension"][0]
     ...     ext["valueReference"]["reference"] = "urn:uuid:{}".format(new_id)
 
-Every scenario that expects a *new* Sample also needs its own ServiceRequest
-placeholder id -- otherwise it silently matches (and updates in place) the
-AnalysisRequest an earlier scenario already linked to the fixture's default id,
-rather than creating a new one (the exact gotcha `bundle_post_order_detail`
-documents):
+The ServiceRequest can be given another placeholder id too. The placeholders
+are only meaningful within their bundle, so a ServiceRequest always creates a
+new Sample, whatever its placeholder:
 
     >>> def set_sr_id(bundle, new_id):
     ...     entry = get_entry(bundle, "ServiceRequest")
