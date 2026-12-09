@@ -4,6 +4,7 @@ Changelog
 1.0.0 (Unreleased)
 ------------------
 
+- #63 Prevent Contacts of a Client from sharing an external ID
 - #56 Resolve urn:uuid references within the bundle
 - #55 Stop mapping bundle entry fullUrl placeholders to SENAITE objects
 - #60 Ignore the id of a Patient or Observation POSTed outside a bundle
