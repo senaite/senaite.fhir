@@ -132,3 +132,39 @@ And the sample is registered for them:
     >>> sample = samples[0]
     >>> sample.getField("MedicalRecordNumber").get(sample).get("value")
     'MRN-20394857'
+
+
+Rejection: an external ID shared by more than one Contact
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Another Contact of the Client has the external ID of the Practitioner too:
+
+    >>> duplicate = api.create(client, "Contact",
+    ...                        Firstname="Catherine", Lastname="Sullivan")
+    >>> duplicate.setFHIRExternalID("PRACT-DR-SULLIVAN")
+    >>> duplicate.reindexObject()
+    >>> transaction.commit()
+
+The bundle is rejected, rather than creating a third Contact or picking one
+of them. The outcome names the Contacts:
+
+    >>> status, outcome = post_bundle(load_bundle())
+    >>> status
+    '412 Precondition Failed'
+    >>> issue = outcome["issue"][0]
+    >>> issue["code"], issue["expression"]
+    (u'multiple-matches', [u'Practitioner.identifier'])
+    >>> duplicates = ", ".join(sorted([api.get_id(contact),
+    ...                                api.get_id(duplicate)]))
+    >>> issue["details"]["text"] == (
+    ...     "Multiple Contacts of Client {} with external ID "
+    ...     "PRACT-DR-SULLIVAN: {}".format(api.get_id(client), duplicates))
+    True
+
+Nothing was created:
+
+    >>> portal._p_jar.sync()
+    >>> len(client.getContacts())
+    2
+    >>> len(client.objectValues("AnalysisRequest"))
+    1
