@@ -202,3 +202,10 @@ INCLUDE_REFERENCE_FIELDS = (
         "Observation:result": "result",
     }),
 )
+
+
+# Extension carried on Quantity.value's primitive element to preserve the
+# number of decimal places supplied by an instrument
+QUANTITY_PRECISION_EXTENSION_URL = (
+    "http://hl7.org/fhir/StructureDefinition/quantity-precision"
+)
