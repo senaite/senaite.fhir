@@ -4,6 +4,14 @@
     i18n_domain="senaite.fhir">
 
   <genericsetup:upgradeStep
+      title="Restore the FHIR external ID behavior of Contact"
+      description="Assign the behavior again if a core upgrade removed it, and reindex the FHIR external ID of contacts"
+      source="1001"
+      destination="1002"
+      handler=".v01_00_000.restore_contact_behavior"
+      profile="senaite.fhir:default"/>
+
+  <genericsetup:upgradeStep
       title="Setup behavior for Contact"
       description="Setup behavior for Contact"
       source="1000"

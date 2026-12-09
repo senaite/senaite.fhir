@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 - #63 Prevent Contacts of a Client from sharing an external ID
+- #62 Restore the FHIR external ID behavior of Contact after core upgrades
 - #56 Resolve urn:uuid references within the bundle
 - #55 Stop mapping bundle entry fullUrl placeholders to SENAITE objects
 - #60 Ignore the id of a Patient or Observation POSTed outside a bundle

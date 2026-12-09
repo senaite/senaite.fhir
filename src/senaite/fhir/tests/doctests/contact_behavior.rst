@@ -9,9 +9,10 @@ matched to its counterpart Contact.
 
 See https://fhir.senaite.org/identifiers.html
 
-This test covers the install, upgrade and uninstall of the behavior and the
-index, and the accessors of the field. The matching of a `Practitioner` to a
-Contact is covered by `bundle_post.rst`.
+This test covers the install, upgrades and uninstall of the behavior and the
+index, their restore after the upgrade steps of `senaite.core`, and the
+accessors of the field. The matching of a `Practitioner` to a Contact is
+covered by `bundle_post.rst`.
 
 Running this test from the buildout directory:
 
@@ -27,10 +28,14 @@ Needed imports:
     >>> from plone.app.testing import setRoles
     >>> from plone.app.testing import TEST_USER_ID
     >>> from plone.autoform.interfaces import IFormFieldProvider
+    >>> from Products.GenericSetup.tool import UNKNOWN
     >>> from senaite.core.catalog import CONTACT_CATALOG
+    >>> from senaite.core.events import AfterUpgradeStepEvent
     >>> from senaite.fhir import setuphandlers
     >>> from senaite.fhir.behaviors.contact import IExtendedContactBehavior
+    >>> from senaite.fhir.upgrade.v01_00_000 import restore_contact_behavior
     >>> from senaite.fhir.upgrade.v01_00_000 import setup_contact_behavior
+    >>> from zope.event import notify
 
 Variables:
 
@@ -39,7 +44,17 @@ Variables:
     >>> fti = api.get_tool("portal_types").getTypeInfo("Contact")
     >>> catalog = api.get_tool(CONTACT_CATALOG)
     >>> behavior_id = "senaite.fhir.contact.IExtendedContactBehavior"
+    >>> profile = "senaite.fhir:default"
     >>> setRoles(portal, TEST_USER_ID, ["LabManager", "Manager"])
+
+Functions:
+
+    >>> def clear_index():
+    ...     catalog._catalog.getIndex("fhir_external_id").clear()
+
+    >>> def search_contact():
+    ...     brains = api.search(query, CONTACT_CATALOG)
+    ...     return [api.get_object(brain) for brain in brains] == [contact]
 
 
 Install
@@ -137,6 +152,53 @@ A new index is empty, so reindex the Contact to search by it again:
     >>> brains = api.search(query, CONTACT_CATALOG)
     >>> [api.get_object(brain) for brain in brains] == [contact]
     True
+
+Core upgrades that import the type information of `senaite.core` again
+reset the behaviors of `Contact`, and contacts reindexed meanwhile lose their
+external ID in the catalog. Simulate a site in this state:
+
+    >>> setuphandlers.remove_behaviors(portal)
+    >>> clear_index()
+    >>> search_contact()
+    False
+
+The upgrade step 1002 assigns the behavior again and reindexes the external
+IDs:
+
+    >>> restore_contact_behavior(setup_tool)
+    >>> behavior_id in fti.behaviors
+    True
+    >>> search_contact()
+    True
+
+
+After core upgrade steps
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The behavior is assigned again after every upgrade step of `senaite.core`,
+and the external IDs are reindexed:
+
+    >>> setuphandlers.remove_behaviors(portal)
+    >>> clear_index()
+    >>> notify(AfterUpgradeStepEvent(portal))
+    >>> behavior_id in fti.behaviors
+    True
+    >>> search_contact()
+    True
+
+Nothing is done on sites where `senaite.fhir` is not installed:
+
+    >>> version = setup_tool.getLastVersionForProfile(profile)
+    >>> setup_tool.setLastVersionForProfile(profile, UNKNOWN)
+    >>> setuphandlers.remove_behaviors(portal)
+    >>> notify(AfterUpgradeStepEvent(portal))
+    >>> behavior_id in fti.behaviors
+    False
+
+Restore the installed version and the behavior:
+
+    >>> setup_tool.setLastVersionForProfile(profile, version)
+    >>> setuphandlers.setup_behaviors(portal)
 
 
 Uninstall
