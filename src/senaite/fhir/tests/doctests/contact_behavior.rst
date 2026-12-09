@@ -193,7 +193,7 @@ A Client with a Contact that has an external ID:
     >>> unique = api.create(portal.clients, "Client",
     ...                     Name="Unique Lab", ClientID="UNQ")
     >>> anna = api.create(unique, "Contact",
-    ...                   Firstname="Anna", Lastname="Smith")
+    ...                   Firstname="Anna", Surname="Smith")
     >>> anna.setFHIRExternalID(u"PRACT-ANNA")
     >>> anna.reindexObject()
 
@@ -222,7 +222,7 @@ The Contact that has it can be saved without changing it:
 
 But another Contact of the Client cannot be given it:
 
-    >>> bob = api.create(unique, "Contact", Firstname="Bob", Lastname="Jones")
+    >>> bob = api.create(unique, "Contact", Firstname="Bob", Surname="Jones")
     >>> print(validate(u"PRACT-ANNA", bob))
     External ID 'PRACT-ANNA' is already used by another contact of this
     client: Anna Smith
