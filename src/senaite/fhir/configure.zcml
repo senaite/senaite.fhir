@@ -15,6 +15,7 @@
   <include package=".r5"/>
   <include package=".resource"/>
   <include package=".upgrade"/>
+  <include package=".subscribers"/>
 
   <!-- Default profile -->
   <genericsetup:registerProfile
