@@ -165,3 +165,71 @@ Restore the behavior:
     >>> setuphandlers.setup_behaviors(portal)
     >>> behavior_id in fti.behaviors
     True
+
+
+Unique external ID within the Client
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Two Contacts of the same Client cannot have the same external ID, as the
+`Practitioner` could not be matched to its Contact. The add and edit forms
+validate it with an invariant of the behavior, whose context is the Client on
+add, and the Contact on edit:
+
+    >>> from z3c.form.validator import Data
+    >>> from zope.i18n import translate
+    >>> from zope.interface import Invalid
+
+    >>> def validate(value, context):
+    ...     data = Data(IExtendedContactBehavior,
+    ...                 {"fhir_external_id": value}, context)
+    ...     try:
+    ...         IExtendedContactBehavior.validateInvariants(data)
+    ...     except Invalid as error:
+    ...         return translate(error.args[0])
+    ...     return "valid"
+
+A Client with a Contact that has an external ID:
+
+    >>> unique = api.create(portal.clients, "Client",
+    ...                     Name="Unique Lab", ClientID="UNQ")
+    >>> anna = api.create(unique, "Contact",
+    ...                   Firstname="Anna", Lastname="Smith")
+    >>> anna.setFHIRExternalID(u"PRACT-ANNA")
+    >>> anna.reindexObject()
+
+A new Contact cannot use it, with or without leading and trailing spaces:
+
+    >>> print(validate(u"PRACT-ANNA", unique))
+    External ID 'PRACT-ANNA' is already used by another contact of this
+    client: Anna Smith
+    >>> print(validate(u"  PRACT-ANNA ", unique))
+    External ID 'PRACT-ANNA' is already used by another contact of this
+    client: Anna Smith
+
+But it can use another one, or none:
+
+    >>> validate(u"PRACT-BOB", unique)
+    'valid'
+    >>> validate(None, unique)
+    'valid'
+    >>> validate(u"", unique)
+    'valid'
+
+The Contact that has it can be saved without changing it:
+
+    >>> validate(u"PRACT-ANNA", anna)
+    'valid'
+
+But another Contact of the Client cannot be given it:
+
+    >>> bob = api.create(unique, "Contact", Firstname="Bob", Lastname="Jones")
+    >>> print(validate(u"PRACT-ANNA", bob))
+    External ID 'PRACT-ANNA' is already used by another contact of this
+    client: Anna Smith
+
+A Contact of another Client can have it:
+
+    >>> other = api.create(portal.clients, "Client",
+    ...                    Name="Other Lab", ClientID="OTH")
+    >>> validate(u"PRACT-ANNA", other)
+    'valid'
