@@ -170,12 +170,68 @@ The response Observation carries the same value back:
     >>> resource["valueQuantity"]["value"]
     u'140'
 
+An empty Analysis precision is omitted from the response:
+
+    >>> "_value" in resource["valueQuantity"]
+    False
+
 Configured reference ranges remain SENAITE-owned metadata for the later
 Request/Results workflow; they are never returned in the instrument result
 submission exchange:
 
     >>> "referenceRange" in resource
     False
+
+
+Instrument-supplied result precision
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An instrument can provide the number of decimal places in the standard
+``quantity-precision`` extension on the primitive ``valueQuantity.value``.
+When supplied, it overrides the Precision configured on this individual
+Analysis:
+
+    >>> analysis = new_analysis()
+    >>> analysis.setPrecision(4)
+    >>> transaction.commit()
+    >>> payload = observation_for(analysis, value=4.7)
+    >>> payload["valueQuantity"]["_value"] = {
+    ...     "extension": [{
+    ...         "url": "http://hl7.org/fhir/StructureDefinition/quantity-precision",
+    ...         "valueInteger": 2,
+    ...     }],
+    ... }
+    >>> resource = post_observation(payload)
+    >>> status_code()
+    200
+    >>> portal._p_jar.sync()
+    >>> analysis.getPrecision()
+    2
+    >>> precision_extension = resource["valueQuantity"]["_value"]["extension"][0]
+    >>> precision_extension["url"]
+    u'http://hl7.org/fhir/StructureDefinition/quantity-precision'
+    >>> precision_extension["valueInteger"]
+    2
+
+The extension is optional. An empty precision value is ignored, leaving the
+Analysis precision unchanged:
+
+    >>> analysis = new_analysis()
+    >>> analysis.setPrecision(4)
+    >>> transaction.commit()
+    >>> payload = observation_for(analysis)
+    >>> payload["valueQuantity"]["_value"] = {
+    ...     "extension": [{
+    ...         "url": "http://hl7.org/fhir/StructureDefinition/quantity-precision",
+    ...         "valueInteger": "",
+    ...     }],
+    ... }
+    >>> resource = post_observation(payload)
+    >>> status_code()
+    200
+    >>> portal._p_jar.sync()
+    >>> analysis.getPrecision()
+    4
 
 
 Validation: Observation.status must be 'final'

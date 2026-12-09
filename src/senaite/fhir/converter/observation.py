@@ -7,6 +7,7 @@ from senaite.core.api import dtime
 from senaite.core.api import workflow as wapi
 from senaite.fhir import api as fapi
 from senaite.fhir.config import OBSERVATION_STATUSES
+from senaite.fhir.config import QUANTITY_PRECISION_EXTENSION_URL
 from senaite.fhir.config import UCUM_SYSTEM
 from senaite.fhir.converter import first_by
 from senaite.fhir.converter import to_fhir_profile_url
@@ -166,6 +167,16 @@ class AnalysisToObservation(object):
             "system": UCUM_SYSTEM,
             "code": self.analysis.getUnit(),
         }
+
+        precision = self.analysis.getPrecision()
+        if precision:
+            value_quantity["_value"] = {
+                "extension": [{
+                    "url": QUANTITY_PRECISION_EXTENSION_URL,
+                    "valueInteger": precision,
+                }],
+            }
+
         return {"valueQuantity": value_quantity}
 
     def get_note(self):
@@ -254,6 +265,10 @@ class ResourceToAnalysisResult(object):
         self.validate_identity(analysis)
         self.validate_submittable(analysis, value)
 
+        precision = self.get_quantity_precision()
+        if precision:
+            analysis.setPrecision(precision)
+
         content = {
             "Result": value,
             "ResultCaptureDate": DateTime(),
@@ -272,6 +287,23 @@ class ResourceToAnalysisResult(object):
         if not notes:
             return None
         return u"\n".join(note.text for note in notes if note.text)
+
+    def get_quantity_precision(self):
+        """Return the optional Quantity precision supplied by an instrument
+        """
+        value_quantity = self.resource.valueQuantity or {}
+        value_element = value_quantity.get("_value") or {}
+        extensions = value_element.get("extension") or []
+        for extension in extensions:
+            if extension.get("url") != QUANTITY_PRECISION_EXTENSION_URL:
+                continue
+
+            precision = extension.get("valueInteger")
+            if precision is None or precision == "":
+                return None
+            return precision
+
+        return None
 
     def get_analysis(self):
         """Resolves the Analysis referenced by Observation.basedOn[0]
